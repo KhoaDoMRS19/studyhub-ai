@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="vi" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>StudyHub AI — Không gian học tập thông minh</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Markdown & KaTeX (Công thức toán/kỹ thuật) -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- PDF.js & Mammoth.js (Tách PDF & Word thành Markdown ngay trên trình duyệt) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+
+  <!-- Firebase Compat v10 -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .chinese-font { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; font-size: 1.06rem; line-height: 1.85; }
+    .markdown-body h1, .markdown-body h2, .markdown-body h3 { font-weight: 700; margin-top: 0.9em; margin-bottom: 0.4em; }
+    .markdown-body h1 { font-size: 1.25rem; }
+    .markdown-body h2 { font-size: 1.12rem; }
+    .markdown-body h3 { font-size: 1.02rem; }
+    .markdown-body p { margin-bottom: 0.6em; line-height: 1.65; }
+    .markdown-body ul, .markdown-body ol { padding-left: 1.35rem; margin-bottom: 0.6em; }
+    .markdown-body ul { list-style-type: disc; }
+    .markdown-body ol { list-style-type: decimal; }
+    .markdown-body code { background: rgba(148,163,184,0.2); padding: 0.12rem 0.35rem; border-radius: 0.3rem; font-size: 0.88em; }
+    .markdown-body pre { background: #0f172a; color: #e2e8f0; padding: 0.85rem; border-radius: 0.6rem; overflow-x: auto; margin: 0.6em 0; }
+    .markdown-body pre code { background: transparent; padding: 0; color: inherit; }
+    .markdown-body table { width: 100%; border-collapse: collapse; margin: 0.7em 0; font-size: 0.9em; }
+    .markdown-body th, .markdown-body td { border: 1px solid rgba(148,163,184,0.35); padding: 0.45rem 0.6rem; text-align: left; }
+    .markdown-body blockquote { border-left: 3px solid #3b82f6; padding-left: 0.75rem; color: #64748b; margin: 0.6em 0; }
+    .page-flash { animation: flashBg 2s ease-out; }
+    @keyframes flashBg {
+      0% { background-color: rgba(59, 130, 246, 0.28); }
+      100% { background-color: transparent; }
+    }
+    /* Thanh cuộn mảnh */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 99px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 h-[100dvh] flex flex-col overflow-hidden">
+
+  <!-- Toast thông báo -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- MÀN HÌNH ĐĂNG NHẬP -->
+  <div id="auth-screen" class="flex-1 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-lg p-7 text-center">
+      <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow">
+        <i data-lucide="graduation-cap" class="w-8 h-8"></i>
+      </div>
+      <h1 class="text-2xl font-bold mb-1">StudyHub AI</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+        Không gian học tập riêng tư — tách biệt dữ liệu theo từng Gmail.
+      </p>
+      <button id="btn-google-login" class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium flex items-center justify-center gap-2 transition shadow-sm">
+        <i data-lucide="log-in" class="w-5 h-5"></i>
+        <span>Đăng nhập bằng Google</span>
+      </button>
+      <p id="auth-error" class="hidden mt-4 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 p-3 rounded-xl border border-red-200 dark:border-red-900"></p>
+    </div>
+  </div>
+
+  <!-- ỨNG DỤNG CHÍNH -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col min-h-0">
+
+    <!-- HEADER -->
+    <header class="h-14 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 md:px-4 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="book-open-check" class="w-4 h-4"></i>
+        </div>
+        <span class="font-bold text-base truncate hidden sm:inline">StudyHub AI</span>
+
+        <!-- Chuyển chế độ Trang chủ / Học bài -->
+        <div class="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg ml-1 text-xs font-medium">
+          <button id="nav-home" class="px-2.5 py-1.5 rounded-md transition flex items-center gap-1">
+            <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i>
+            <span>Hôm nay</span>
+          </button>
+          <button id="nav-study" class="px-2.5 py-1.5 rounded-md transition flex items-center gap-1">
+            <i data-lucide="columns-3" class="w-3.5 h-3.5"></i>
+            <span>Học bài</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Nút ẩn/hiện 3 cột trên PC -->
+      <div id="desktop-col-toggles" class="hidden lg:flex items-center gap-1 text-xs">
+        <button data-toggle-col="left" class="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800" title="Ẩn/hiện cột Môn & Tài liệu">Cột 1: Tài liệu</button>
+        <button data-toggle-col="middle" class="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800" title="Ẩn/hiện cột Trình đọc">Cột 2: Đọc</button>
+        <button data-toggle-col="right" class="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800" title="Ẩn/hiện cột Trợ lý AI">Cột 3: Chat AI</button>
+      </div>
+
+      <!-- Góc phải: User + Sáng/Tối + Cài đặt -->
+      <div class="flex items-center gap-1.5">
+        <span id="user-badge" class="hidden md:inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 max-w-[190px] truncate"></span>
+        <button id="btn-theme" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Đổi giao diện Sáng / Tối">
+          <i data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-settings" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Cài đặt">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-logout" class="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 text-red-500" title="Đăng xuất">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: TRANG CHỦ ("HÔM NAY HỌC GÌ") -->
+    <main id="view-home" class="hidden flex-1 overflow-y-auto p-4 md:p-6">
+      <div class="max-w-5xl mx-auto space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">Hôm nay học gì?</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Nhắn cho AI trong môn học (ví dụ: "3 ngày nữa mình kiểm tra chương 1-3") để tự động tạo lộ trình tại đây.</p>
+          </div>
+          <button id="btn-quick-new-subject" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i> Tạo môn học mới
+          </button>
+        </div>
+
+        <!-- Khu vực 1: Môn học gần đây -->
+        <section>
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Môn học của bạn</h3>
+          <div id="home-subjects-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </section>
+
+        <!-- Khu vực 2: Lộ trình ôn thi tự động -->
+        <section>
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Lộ trình & Tiến độ ôn tập</h3>
+          <div id="home-plans-list" class="space-y-4"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- VIEW 2: MÀN HÌNH HỌC CHÍNH 3 CỘT -->
+    <main id="view-study" class="flex-1 flex min-h-0 overflow-hidden">
+
+      <!-- CỘT TRÁI: MÔN HỌC & KHO TÀI LIỆU -->
+      <aside id="col-left" class="w-full lg:w-72 xl:w-80 shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col min-h-0">
+        <!-- Chọn môn học -->
+        <div class="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Môn học</span>
+            <button id="btn-add-subject" class="text-xs text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1 font-medium">
+              <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i> Thêm môn
+            </button>
+          </div>
+          <div class="flex gap-1.5">
+            <select id="subject-select" class="flex-1 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+            <button id="btn-delete-subject" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-950/40 text-slate-500 hover:text-red-500" title="Xóa môn hiện tại">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div id="subject-mode-badge" class="text-xs text-slate-500 dark:text-slate-400"></div>
+        </div>
+
+        <!-- Nút tải file & thêm ghi chú -->
+        <div class="p-3 border-b border-slate-200 dark:border-slate-800 flex gap-2">
+          <label class="flex-1 cursor-pointer py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>Tải PDF / DOCX / MD</span>
+            <input id="file-upload-input" type="file" accept=".pdf,.docx,.txt,.md" multiple class="hidden" />
+          </label>
+          <button id="btn-new-note" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1" title="Tạo ghi chú tay">
+            <i data-lucide="file-plus" class="w-3.5 h-3.5"></i> Ghi chú
+          </button>
+        </div>
+
+        <!-- Thanh trạng thái tải file -->
+        <div id="upload-progress" class="hidden px-3 py-2 text-xs bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border-b border-brand-100 dark:border-brand-900"></div>
+
+        <!-- Danh sách tài liệu (Source Pinning) -->
+        <div class="flex-1 overflow-y-auto p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+            <span>Tài liệu (tick để AI đọc)</span>
+            <span id="pinned-count-label">0 đã chọn</span>
+          </div>
+          <div id="documents-list" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Bộ lọc khoảng trang tiết kiệm token -->
+        <div class="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
+          <div class="text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5 flex items-center justify-between">
+            <span>Giới hạn khoảng trang (tuỳ chọn)</span>
+            <button id="btn-clear-page-range" class="text-[11px] text-brand-600 hover:underline">Xóa</button>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <input id="page-from" type="number" min="1" placeholder="Từ tr." class="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+            <span class="text-slate-400">–</span>
+            <input id="page-to" type="number" min="1" placeholder="Đến tr." class="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          </div>
+        </div>
+      </aside>
+
+      <!-- CỘT GIỮA: TRÌNH ĐỌC TÀI LIỆU & GHI CHÚ -->
+      <section id="col-middle" class="flex-1 min-w-0 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col min-h-0">
+        <div class="h-12 shrink-0 px-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h3 id="reader-title" class="text-sm font-semibold truncate">Chưa mở tài liệu</h3>
+            <p id="reader-meta" class="text-[11px] text-slate-500 truncate">Chọn một file ở cột trái để đọc</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-edit-note" class="hidden px-2.5 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Sửa ghi chú</button>
+            <button id="btn-save-note" class="hidden px-2.5 py-1 rounded-lg text-xs bg-brand-600 text-white hover:bg-brand-700">Lưu</button>
+          </div>
+        </div>
+
+        <!-- Nội dung trang tài liệu -->
+        <div id="reader-content" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
+          <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 max-w-sm mx-auto">
+            <i data-lucide="file-text" class="w-10 h-10 mb-2 opacity-50"></i>
+            <p class="text-sm">Tải lên PDF, Word (.docx), TXT hoặc Markdown. Hệ thống sẽ tự chuyển sang dạng văn bản gọn nhẹ theo từng số trang để AI đọc nhanh và tiết kiệm token.</p>
+          </div>
+        </div>
+
+        <!-- Khung chỉnh sửa ghi chú tay -->
+        <div id="note-editor-wrap" class="hidden flex-1 flex flex-col p-4">
+          <textarea id="note-editor-textarea" class="flex-1 w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" placeholder="Viết ghi chú bằng Markdown..."></textarea>
+        </div>
+      </section>
+
+      <!-- CỘT PHẢI: TRỢ LÝ AI DÙNG CHUNG NGỮ CẢNH -->
+      <section id="col-right" class="w-full lg:w-[420px] xl:w-[480px] shrink-0 bg-white dark:bg-slate-900 flex flex-col min-h-0">
+        <!-- Header Chat -->
+        <div class="h-12 shrink-0 px-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="sparkles" class="w-4 h-4 text-brand-600 shrink-0"></i>
+            <span class="text-sm font-semibold truncate">Trợ lý AI</span>
+            <span id="context-status-pill" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 truncate"></span>
+          </div>
+          <button id="btn-clear-chat" class="text-xs text-slate-500 hover:text-red-500 px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800" title="Xóa lịch sử chat môn này">Xóa chat</button>
+        </div>
+
+        <!-- Khung tin nhắn -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-3.5 space-y-4"></div>
+
+        <!-- Tác vụ 1 chạm -->
+        <div class="px-3 pt-2 flex gap-1.5 overflow-x-auto no-scrollbar border-t border-slate-100 dark:border-slate-800">
+          <button data-quick-prompt="Tạo dàn ý ôn thi trọng tâm từ các tài liệu đang chọn, chia rõ các ý cốt lõi kèm trích dẫn trang." class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-950/50 hover:text-brand-600 transition">Dàn ý ôn thi</button>
+          <button data-quick-prompt="3 ngày nữa mình có bài kiểm tra dựa trên các tài liệu này. Hãy lập lộ trình ôn tập chi tiết cho Hôm nay, Ngày mai và Ngày mốt." class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-950/50 hover:text-brand-600 transition">Lập lộ trình 3 ngày</button>
+          <button data-quick-prompt="Rút trích 10 khái niệm / công thức / từ vựng quan trọng nhất trong tài liệu đang chọn, giải thích ngắn gọn kèm số trang." class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-950/50 hover:text-brand-600 transition">Khái niệm cốt lõi</button>
+        </div>
+
+        <!-- Khu vực nhập chat & bộ chọn -->
+        <div class="p-3 space-y-2">
+          <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+            <select id="chat-source-mode" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 truncate" title="Nguồn tài liệu">
+              <option value="pinned">File đang tick</option>
+              <option value="current">Chỉ file đang mở</option>
+              <option value="all">Tất cả file môn này</option>
+              <option value="none">Kiến thức ngoài</option>
+            </select>
+            <select id="chat-provider-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 truncate" title="Mô hình AI"></select>
+            <select id="chat-role-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 truncate" title="Chế độ học">
+              <option value="normal">Bình thường</option>
+              <option value="deep">Học hiểu sâu (Gợi mở)</option>
+              <option value="cram">Ôn thi cấp tốc</option>
+              <option value="examiner">Giám khảo chấm bài</option>
+            </select>
+          </div>
+
+          <div class="flex items-end gap-2">
+            <textarea id="chat-input" rows="2" placeholder="Hỏi về tài liệu hoặc nhắn '3 ngày nữa kiểm tra'..." class="flex-1 resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+            <button id="btn-send-chat" class="h-10 w-10 shrink-0 rounded-xl bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center transition disabled:opacity-50">
+              <i data-lucide="send" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- THANH TAB MOBILE -->
+    <nav id="mobile-bottom-nav" class="lg:hidden h-14 shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-4 text-[11px] font-medium">
+      <button data-mobile-tab="home" class="flex flex-col items-center justify-center gap-0.5 text-slate-500">
+        <i data-lucide="calendar-check" class="w-4 h-4"></i><span>Hôm nay</span>
+      </button>
+      <button data-mobile-tab="files" class="flex flex-col items-center justify-center gap-0.5 text-slate-500">
+        <i data-lucide="folder" class="w-4 h-4"></i><span>Tài liệu</span>
+      </button>
+      <button data-mobile-tab="reader" class="flex flex-col items-center justify-center gap-0.5 text-slate-500">
+        <i data-lucide="book-open" class="w-4 h-4"></i><span>Đọc</span>
+      </button>
+      <button data-mobile-tab="chat" class="flex flex-col items-center justify-center gap-0.5 text-brand-600">
+        <i data-lucide="message-square" class="w-4 h-4"></i><span>Chat AI</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL TẠO MÔN HỌC -->
+  <div id="modal-subject" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <h3 class="text-lg font-bold">Tạo môn học mới</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Tên môn học</label>
+          <input id="input-subject-name" type="text" placeholder="VD: Điện tử tương tự / Giáo trình Hán ngữ 3" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Phong cách hỗ trợ của AI</label>
+          <select id="input-subject-mode" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+            <option value="engineering">Kỹ thuật (Công thức Toán/KaTeX, giải từng bước, code)</option>
+            <option value="chinese">Ngôn ngữ Trung (Chữ Hán to rõ + Pinyin + ngữ pháp)</option>
+            <option value="general">Tổng hợp (Đa năng)</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btn-cancel-subject" class="px-4 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700">Hủy</button>
+        <button id="btn-confirm-subject" class="px-4 py-2 rounded-xl text-sm bg-brand-600 text-white font-medium">Tạo môn</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CÀI ĐẶT & QUẢN LÝ API -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 md:p-6">
+    <div class="w-full max-w-2xl max-h-[90dvh] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold">Cài đặt hệ thống</h3>
+          <p class="text-xs text-slate-500">Cấu hình mô hình AI dự phòng & sao lưu dữ liệu</p>
+        </div>
+        <button id="btn-close-settings" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <!-- Khu vực Admin chọn hồ sơ để cài API cho cả 2 người -->
+        <div id="admin-member-switcher" class="hidden p-3.5 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-900 space-y-2">
+          <div class="text-xs font-semibold text-brand-700 dark:text-brand-300 flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            Chế độ Admin: Cài sẵn API cho 2 thành viên
+          </div>
+          <div class="flex gap-2">
+            <button id="btn-edit-self-api" class="flex-1 py-2 px-3 rounded-lg text-xs font-medium border transition"></button>
+            <button id="btn-edit-partner-api" class="flex-1 py-2 px-3 rounded-lg text-xs font-medium border transition"></button>
+          </div>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400">
+            Bạn chỉ cần điền Key 1 lần ở đây và bấm Lưu — khi người yêu đăng nhập Gmail, các model sẽ tự động sẵn sàng.
+          </p>
+        </div>
+
+        <!-- Trạng thái cho thành viên thường -->
+        <div id="partner-api-notice" class="hidden p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300">
+          Các mô hình AI đã được cấu hình sẵn cho tài khoản của bạn. Bạn không cần chỉnh sửa phần bên dưới trừ khi muốn tự đổi API Key mới.
+        </div>
+
+        <!-- Danh sách API theo thứ tự ưu tiên (Auto-Fallback) -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-semibold">Hàng đợi AI dự phòng tự động (1 → 2 → 3)</h4>
+            <span class="text-[11px] text-slate-500">Hết lượt AI trên tự nhảy xuống AI dưới</span>
+          </div>
+          <div id="providers-settings-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Sao lưu dữ liệu -->
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h4 class="text-sm font-semibold">Sao lưu toàn bộ dữ liệu</h4>
+            <p class="text-xs text-slate-500">Xuất môn học, tài liệu, ghi chú, lịch sử chat & lộ trình thành file JSON.</p>
+          </div>
+          <button id="btn-export-backup" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4"></i> Tải file sao lưu (.json)
+          </button>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 bg-slate-50 dark:bg-slate-950/60">
+        <button id="btn-cancel-settings" class="px-4 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700">Đóng</button>
+        <button id="btn-save-settings" class="px-4 py-2 rounded-xl text-sm bg-brand-600 hover:bg-brand-700 text-white font-medium">Lưu cấu hình</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
