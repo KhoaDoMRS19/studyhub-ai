@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == "gmail_cua_ban@gmail.com";
+    }
+    function isPartner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == "gmail_nguoi_yeu@gmail.com";
+    }
+    function isAllowed() {
+      return isAdmin() || isPartner();
+    }
+
+    // Kho học tập (môn học, tài liệu, lịch sử chat, lộ trình):
+    // Tách biệt tuyệt đối 100%, ngay cả Admin cũng không đọc được dữ liệu của người yêu
+    match /users/{userEmail}/{document=**} {
+      allow read, write: if isAllowed()
+        && request.auth.token.email.lower() == userEmail.lower();
+    }
+
+    // Cấu hình API: Admin được cài sẵn cho cả 2; người yêu chỉ đọc/ghi của riêng mình
+    match /memberConfigs/{memberEmail} {
+      allow read, write: if isAdmin()
+        || (isPartner() && request.auth.token.email.lower() == memberEmail.lower());
+    }
+  }
+}
