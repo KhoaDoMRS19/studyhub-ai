@@ -7,12 +7,12 @@ const ALLOWED_EMAILS = [ADMIN_EMAIL, PARTNER_EMAIL];
 
 // Dán firebaseConfig lấy từ Firebase Console -> Project Settings vào đây:
 const firebaseConfig = {
-  apiKey: "DAN_API_KEY_FIREBASE_VAO_DAY",
-  authDomain: "TEN_PROJECT.firebaseapp.com",
-  projectId: "TEN_PROJECT",
-  storageBucket: "TEN_PROJECT.appspot.com",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000000:web:xxxxxxxx"
+  apiKey: "AIzaSyDi1R7zvmm8vIauuagp2mIaHFFDhb3g1VE",
+  authDomain: "studyhub-ai-20382.firebaseapp.com",
+  projectId: "studyhub-ai-20382",
+  storageBucket: "studyhub-ai-20382.firebasestorage.app",
+  messagingSenderId: "55693699625",
+  appId: "1:55693699625:web:e2f8a3e59284bff3694a38"
 };
 
 // =========================================================================
